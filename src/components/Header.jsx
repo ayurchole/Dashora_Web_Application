@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { MapPin, Search, ShoppingBag, UserRound, X } from 'lucide-react'
 import { useCart } from '../hooks/useCart'
+import { useAuth } from '../hooks/useAuth'
 import Brand from './Brand'
 
 export default function Header({ onOpenCart }) {
   const { itemCount } = useCart()
+  const { user, loading } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q') || ''
@@ -47,8 +49,8 @@ export default function Header({ onOpenCart }) {
         </form>
         <div className="header-actions">
           <div className="delivery-chip"><span className="pulse-dot" />10 min</div>
-          <button className="icon-button profile-button" aria-label="Profile demo" onClick={() => window.alert('Profile features are coming in a future version.')}>
-            <UserRound size={20} />
+          <button className="icon-button profile-button" aria-label={user ? 'Open your profile' : 'Sign in or create an account'} onClick={() => navigate(user ? '/profile' : '/signin')} disabled={loading}>
+            <UserRound size={19} /><span className="account-label">{loading ? 'Account' : user ? user.name.split(' ')[0] : 'Sign in'}</span>
           </button>
           <button className="cart-button" onClick={onOpenCart} aria-label={`Open cart, ${itemCount} items`}>
             <ShoppingBag size={19} /><span>Cart</span>

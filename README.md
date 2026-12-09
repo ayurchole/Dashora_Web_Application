@@ -1,69 +1,77 @@
 # DASHORA
 
-**Freshness Meets Speed.** DASHORA is a responsive quick-commerce storefront MVP for exploring local groceries and placing a simulated 10-minute delivery order.
+**Freshness Meets Speed.** DASHORA is a responsive quick-commerce application for exploring local groceries and placing a simulated 10-minute delivery order.
 
 ## Application overview
 
-This frontend-only demonstration features a searchable grocery catalog, category filters, a persistent shopping cart, and a validated demo checkout. It does not collect payment or dispatch real deliveries.
+The `userauth` branch extends the V1 storefront with local registration, sign-in, a protected customer profile, profile editing, password changes, and sign-out. It includes a small Node.js API so account credentials are never kept in browser storage.
 
 ## Technology
 
-- React 19 and JavaScript
-- Vite
-- React Router
-- Custom CSS
-- Framer Motion
-- Lucide React
-- Browser localStorage and sessionStorage for demo state
+- React 19, JavaScript, and Vite
+- Express API with React Router
+- bcrypt password hashing and server-managed HTTP-only sessions
+- Framer Motion, Lucide React, and custom responsive CSS
+- Local JSON user store for this standalone demo
 
 ## Project structure
 
 ```text
+server/
+  app.js            Auth API, session handling, and validation
+  index.js          Local API server entry point
+  userStore.js      Atomic local user-file persistence
 src/
-  components/    Shared header, footer, product card, and cart drawer
-  context/       Persistent cart state
-  data/          Mock categories and grocery catalog
-  pages/         Home, checkout, and order confirmation
-  App.jsx        Application routes and shared layout
-  App.css        Component and responsive styles
-  index.css      Global styles and brand tokens
+  api/              Frontend API requests
+  components/       Shared header, footer, cards, and auth layout
+  context/          Cart and authentication state
+  data/             Mock product catalog
+  hooks/            Cart and auth hooks
+  pages/            Storefront, checkout, auth, and profile pages
+tests/
+  auth.test.js      API integration tests
 ```
 
-## Get started
+## Run locally
 
-Install Node.js LTS, then run these commands from the project directory:
+Install Node.js LTS, then run these commands from the Dashora project directory:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. To create a production build:
+The dev command starts the Vite website at `http://127.0.0.1:5173` and the auth API at `http://127.0.0.1:3001`. Vite proxies `/api` requests to the local API.
+
+Useful checks:
 
 ```bash
+npm test
+npm run lint
 npm run build
 ```
 
-## MVP features
+## Features
 
-- Product catalog with 24 grocery and everyday products
-- Category filtering and instant search by product name, category, or detail
-- Cart drawer with quantity controls, removal, subtotal, delivery charge, and total
-- Cart persistence across page reloads using localStorage
-- Customer and address form with Indian mobile-number validation
-- Demo order ID, order summary, and estimated 10-minute delivery confirmation
-- Responsive layout for desktop, tablet, and mobile
+- 24 grocery and everyday products with search, category filters, and responsive product cards
+- Persistent cart with quantity controls, delivery fee, subtotal, and total
+- Validated demo checkout and order confirmation; no actual payment or delivery
+- Sign up with name, email, optional Indian mobile number, and password
+- Sign in, sign out, protected customer profile, and editable name/mobile number
+- Change password after verifying the current password
+- Bcrypt-hashed passwords, random HTTP-only SameSite session cookies, and rate-limited sign-in/sign-up endpoints
+- Auth API tests for registration, profile access/editing, login failures, password changes, and logout
 
-Product photography is loaded from Unsplash. A local initials fallback is shown if an individual product image cannot load; an internet connection is needed for remote photos and Google Fonts.
+Local accounts are written to `.dashora-data/users.json`, which is ignored by Git. Passwords are stored as bcrypt hashes, not plaintext. Sessions are held in server memory and are cleared when the API restarts.
 
 ## Current limitations
 
-- No backend, account system, inventory, order tracking, payments, or actual fulfillment
-- Products and the sample delivery areas are static mock data
-- Demo order details are held in the current browser session only
+- This is a local development/demo auth system, not a production identity service.
+- Email verification and password recovery are not implemented.
+- Account data uses a local JSON file; use a managed database and a durable server-side session store before deployment.
+- Production deployment also requires HTTPS, secure secrets/operations, backups, and monitoring.
+- Product and delivery-area data are static; checkout does not collect payment or schedule fulfillment.
 
-## Future roadmap
+## Branch roadmap
 
-Keep future features isolated in feature branches: user authentication, backend APIs and database, admin and inventory tools, live order tracking, payment integration, recommendations, and delivery management.
-
-Suggested branch names: `feature/user-authentication`, `feature/backend-api`, `feature/admin-dashboard`, `feature/order-tracking`, `feature/payment-integration`, `feature/recommendation-system`, and `feature/delivery-management`.
+The V1 storefront is on `main`; this authentication work is on `userauth`. Future work can branch from the appropriate baseline for backend/catalog APIs, admin and inventory tools, live order tracking, payment integration, recommendations, and delivery management.
