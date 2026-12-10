@@ -12,6 +12,7 @@ import OrderConfirmation from './pages/OrderConfirmation'
 import SignIn from './pages/SignIn'
 import Register from './pages/Register'
 import Profile from './pages/Profile'
+import AdminDashboard from './pages/AdminDashboard'
 import './App.css'
 
 function ProtectedRoute({ children }) {
@@ -20,6 +21,16 @@ function ProtectedRoute({ children }) {
 
   if (loading) return <main className="auth-loading" aria-live="polite">Checking your account…</main>
   if (!user) return <Navigate to="/signin" state={{ from: location }} replace />
+  return children
+}
+
+function AdminRoute({ children }) {
+  const { user, loading } = useAuth()
+  const location = useLocation()
+
+  if (loading) return <main className="auth-loading" aria-live="polite">Checking your account…</main>
+  if (!user) return <Navigate to="/signin" state={{ from: location }} replace />
+  if (!user.isAdmin) return <Navigate to="/" replace />
   return children
 }
 
@@ -38,6 +49,7 @@ function Storefront() {
         <Route path="/signin" element={<SignIn />} />
         <Route path="/register" element={<Register />} />
         <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
+        <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Footer />

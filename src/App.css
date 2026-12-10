@@ -323,6 +323,7 @@
 .profile-button { width: auto; min-width: 39px; gap: 7px; padding: 0 11px; border-radius: 12px; }
 .profile-button:disabled { cursor: wait; opacity: .7; }
 .account-label { max-width: 90px; overflow: hidden; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.admin-nav-button { padding: 10px 12px; color: var(--ink); background: #eff8e4; border: 1px solid #dcebc9; border-radius: 10px; font-size: 11px; font-weight: 700; }
 .auth-service-alert { position: relative; z-index: 19; display: flex; align-items: center; justify-content: center; gap: 16px; padding: 9px 18px; color: #83462e; background: #fff0e8; font-size: 11px; }
 .auth-service-alert button { width: 23px; height: 23px; color: inherit; background: transparent; border: 0; font-size: 20px; line-height: 1; }
 .auth-page { width: min(1120px, calc(100% - 64px)); min-height: 650px; display: grid; grid-template-columns: .88fr 1.12fr; margin: 35px auto 60px; overflow: hidden; background: #fff; border: 1px solid #eeece6; border-radius: 22px; box-shadow: 0 20px 70px #17152b0b; }
@@ -411,6 +412,7 @@
 @media (max-width: 760px) {
   .profile-button { width: 37px; min-width: 37px; height: 37px; justify-content: center; padding: 0; border-radius: 50%; }
   .account-label { display: none; }
+  .admin-nav-button { padding: 9px 8px; font-size: 10px; }
   .auth-page { width: calc(100% - 28px); grid-template-columns: 1fr; margin: 19px auto 42px; border-radius: 17px; }
   .auth-brand-panel { min-height: 208px; padding: 22px 23px; }
   .auth-brand-message { margin-top: 27px; }

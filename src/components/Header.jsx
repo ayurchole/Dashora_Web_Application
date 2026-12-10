@@ -52,6 +52,7 @@ export default function Header({ onOpenCart }) {
           <button className="icon-button profile-button" aria-label={user ? 'Open your profile' : 'Sign in or create an account'} onClick={() => navigate(user ? '/profile' : '/signin')} disabled={loading}>
             <UserRound size={19} /><span className="account-label">{loading ? 'Account' : user ? user.name.split(' ')[0] : 'Sign in'}</span>
           </button>
+          {user?.isAdmin && <button className="admin-nav-button" onClick={() => navigate('/admin')}>Admin</button>}
           <button className="cart-button" onClick={onOpenCart} aria-label={`Open cart, ${itemCount} items`}>
             <ShoppingBag size={19} /><span>Cart</span>
             {itemCount > 0 && <span className="cart-count">{itemCount}</span>}

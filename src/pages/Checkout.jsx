@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Check, Clock3 } from 'lucide-react'
 import { useCart } from '../hooks/useCart'
 import { imageUrl } from '../data/products'
+import { commerceRequest } from '../api/commerce'
 
 const feeFor = (subtotal) => subtotal >= 499 ? 0 : 25
 
@@ -10,12 +11,12 @@ export default function Checkout() {
   const { items, subtotal, clearCart } = useCart()
   const navigate = useNavigate()
   const [error, setError] = useState('')
-  const [orderPlaced, setOrderPlaced] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const total = subtotal + feeFor(subtotal)
 
-  if (!items.length && !orderPlaced) return <Navigate to="/" replace />
+  if (!items.length) return <Navigate to="/" replace />
 
-  const placeOrder = (event) => {
+  const placeOrder = async (event) => {
     event.preventDefault()
     setError('')
     const form = new FormData(event.currentTarget)
@@ -30,21 +31,27 @@ export default function Checkout() {
       setError('Enter a valid 10-digit Indian mobile number.')
       return
     }
-    const order = {
-      id: `DA-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-      name,
-      phone,
-      address,
-      items,
-      subtotal,
-      delivery: feeFor(subtotal),
-      total,
-      placedAt: new Date().toISOString(),
+    setSubmitting(true)
+    try {
+      const { order } = await commerceRequest('orders', {
+        method: 'POST',
+        body: {
+          customer: { name, phone, address, instructions: String(form.get('instructions') || '') },
+          items: items.map((item) => ({ id: item.id, quantity: item.quantity })),
+        },
+      })
+      sessionStorage.setItem('dashora-last-order', JSON.stringify({
+        ...order,
+        name: order.customer.name,
+        address: order.customer.address,
+      }))
+      clearCart()
+      navigate('/order-confirmation')
+    } catch (requestError) {
+      setError(requestError.message)
+    } finally {
+      setSubmitting(false)
     }
-    sessionStorage.setItem('dashora-last-order', JSON.stringify(order))
-    setOrderPlaced(true)
-    clearCart()
-    navigate('/order-confirmation')
   }
 
   return (
@@ -62,7 +69,7 @@ export default function Checkout() {
             <label>Delivery instructions <span className="optional">(optional)</span><input name="instructions" placeholder="Gate code, call on arrival..." /></label>
           </div>
           {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="button button-lime place-order-button" type="submit">Place demo order · ₹{total} <ArrowRight size={17} /></button>
+          <button className="button button-lime place-order-button" type="submit" disabled={submitting}>{submitting ? 'Placing order…' : <>Place demo order · ₹{total} <ArrowRight size={17} /></>}</button>
           <p className="checkout-disclaimer"><Check size={15} /> No payment required. This is a demo; nothing will be delivered.</p>
         </form>
         <aside className="order-summary">

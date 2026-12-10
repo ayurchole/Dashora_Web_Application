@@ -3,15 +3,17 @@ import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
 import rateLimit from 'express-rate-limit'
+import { createCommerceStore } from './commerceStore.js'
+import { registerCommerceRoutes } from './commerceRoutes.js'
 import { createUserStore, DuplicateEmailError } from './userStore.js'
 
 const SESSION_COOKIE = 'dashora.sid'
 const SESSION_LIFETIME = 7 * 24 * 60 * 60 * 1000
 const DEFAULT_DATA_DIRECTORY = fileURLToPath(new URL('../.dashora-data/', import.meta.url))
 
-function publicUser(user) {
+function publicUser(user, isAdmin) {
   const { id, name, email, phone, createdAt, updatedAt } = user
-  return { id, name, email, phone, createdAt, updatedAt }
+  return { id, name, email, phone, createdAt, updatedAt, isAdmin: isAdmin(id) }
 }
 
 function bodyObject(body) {
@@ -69,9 +71,15 @@ function validEmail(email) {
 export function createApp({
   dataDirectory = process.env.DASHORA_DATA_DIR || DEFAULT_DATA_DIRECTORY,
   passwordRounds = 12,
+  adminUserIds = process.env.DASHORA_ADMIN_USER_IDS || '',
 } = {}) {
   const app = express()
   const userStore = createUserStore(dataDirectory)
+  const commerceStore = createCommerceStore(dataDirectory)
+  const allowedAdminUserIds = adminUserIds instanceof Set
+    ? adminUserIds
+    : new Set((Array.isArray(adminUserIds) ? adminUserIds : adminUserIds.split(',')).map((id) => id.trim()).filter(Boolean))
+  const isAdmin = (userId) => allowedAdminUserIds.has(userId)
   const sessions = new Map()
   const dummyPasswordHash = bcrypt.hashSync(randomBytes(32).toString('hex'), passwordRounds)
   const authLimiter = rateLimit({
@@ -127,11 +135,18 @@ export function createApp({
     return next()
   }
 
+  function requireAdmin(request, response, next) {
+    if (!isAdmin(request.authUser.id)) {
+      return response.status(403).json({ error: 'Administrator access is required.' })
+    }
+    return next()
+  }
+
   app.get('/api/health', (_request, response) => response.json({ status: 'ok' }))
 
   app.get('/api/auth/me', (request, response) => {
     const session = currentUser(request)
-    return response.json({ user: session ? publicUser(session.user) : null })
+    return response.json({ user: session ? publicUser(session.user, isAdmin) : null })
   })
 
   app.post('/api/auth/register', authLimiter, async (request, response) => {
@@ -171,7 +186,7 @@ export function createApp({
     }
 
     issueSession(request, response, user.id)
-    return response.status(201).json({ user: publicUser(user) })
+    return response.status(201).json({ user: publicUser(user, isAdmin) })
   })
 
   app.post('/api/auth/login', authLimiter, async (request, response) => {
@@ -187,7 +202,7 @@ export function createApp({
     }
 
     issueSession(request, response, user.id)
-    return response.json({ user: publicUser(user) })
+    return response.json({ user: publicUser(user, isAdmin) })
   })
 
   app.post('/api/auth/logout', requireUser, (request, response) => {
@@ -211,7 +226,7 @@ export function createApp({
     }
     const user = userStore.updateById(request.authUser.id, { name, phone })
     if (!user) return response.status(404).json({ error: 'Account not found.' })
-    return response.json({ user: publicUser(user) })
+    return response.json({ user: publicUser(user, isAdmin) })
   })
 
   app.post('/api/auth/password', requireUser, async (request, response) => {
@@ -232,8 +247,10 @@ export function createApp({
       if (session.userId === user.id) sessions.delete(token)
     }
     issueSession(request, response, user.id)
-    return response.json({ user: publicUser(user) })
+    return response.json({ user: publicUser(user, isAdmin) })
   })
+
+  registerCommerceRoutes(app, { requireUser, requireAdmin, store: commerceStore })
 
   app.use((error, _request, response, next) => {
     if (response.headersSent) return next(error)

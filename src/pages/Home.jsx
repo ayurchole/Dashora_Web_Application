@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowDown, ArrowRight, Clock3, Leaf, SearchX, Sparkles } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { categories, products, imageUrl } from '../data/products'
+import { categories, imageUrl } from '../data/products'
 import ProductCard from '../components/ProductCard'
+import { commerceRequest } from '../api/commerce'
 
 function Hero() {
   return (
@@ -30,12 +31,12 @@ function Hero() {
   )
 }
 
-function Categories({ selected, onSelect }) {
+function Categories({ categories: visibleCategories, selected, onSelect }) {
   return (
     <section className="categories-section section-wrap" id="categories">
       <div className="section-heading"><div><span className="section-kicker">A LITTLE BIT OF EVERYTHING</span><h2>Your everyday, sorted.</h2></div><p>Good things are just a tap away.</p></div>
       <div className="category-grid">
-        {categories.map((category) => (
+        {visibleCategories.map((category) => (
           <motion.button key={category.name} className={`category-card${selected === category.name ? ' selected' : ''}`} aria-pressed={selected === category.name} onClick={() => onSelect(selected === category.name ? '' : category.name)} style={{ '--category-color': category.color }} whileHover={{ y: -4 }} transition={{ duration: 0.16 }}>
             <span className="category-emoji">{category.emoji}</span><strong>{category.name}</strong><span className="category-arrow">↗</span>
           </motion.button>
@@ -45,12 +46,14 @@ function Categories({ selected, onSelect }) {
   )
 }
 
-function ProductSection({ visibleProducts, query, selectedCategory, onClear }) {
+function ProductSection({ visibleProducts, query, selectedCategory, onClear, loading, error, onRetry }) {
   const heading = query ? `Results for “${query}”` : selectedCategory || 'Popular Near You'
   return (
     <section className="products-section section-wrap" id="products">
       <div className="section-heading product-heading"><div><span className="section-kicker">{query || selectedCategory ? 'THE GOOD STUFF' : 'LOCAL FAVOURITES'}</span><h2>{heading}</h2></div><span className="results-count">{visibleProducts.length} handpicked finds</span></div>
-      {visibleProducts.length ? <div className="product-grid">{visibleProducts.map((product, index) => <ProductCard key={product.id} product={product} index={index} />)}</div> : (
+      {loading ? <div className="empty-results" aria-live="polite"><p>Loading the latest catalogue…</p></div> : error ? (
+        <div className="empty-results" role="alert"><h3>Catalogue unavailable</h3><p>{error}</p><button className="text-button" onClick={onRetry}>Try again <ArrowRight size={15} /></button></div>
+      ) : visibleProducts.length ? <div className="product-grid">{visibleProducts.map((product, index) => <ProductCard key={product.id} product={product} index={index} />)}</div> : (
         <div className="empty-results"><SearchX size={32} /><h3>Nothing on this shelf yet</h3><p>Try a different search or browse all of our fresh picks.</p><button className="text-button" onClick={onClear}>Show all products <ArrowRight size={15} /></button></div>
       )}
     </section>
@@ -70,21 +73,50 @@ export default function Home() {
   const [searchParams, setSearchParams] = useSearchParams()
   const query = searchParams.get('q') || ''
   const [selectedCategory, setSelectedCategory] = useState('')
+  const [products, setProducts] = useState([])
+  const [loadingProducts, setLoadingProducts] = useState(true)
+  const [catalogueError, setCatalogueError] = useState('')
+  const [catalogueReload, setCatalogueReload] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    commerceRequest('products')
+      .then((result) => {
+        if (active) {
+          setProducts(result.products)
+          setCatalogueError('')
+        }
+      })
+      .catch((error) => {
+        if (active) setCatalogueError(error.message)
+      })
+      .finally(() => { if (active) setLoadingProducts(false) })
+    return () => { active = false }
+  }, [catalogueReload])
+
+  const visibleCategories = useMemo(() => {
+    const known = new Set(categories.map((category) => category.name))
+    const added = [...new Set(products.map((product) => product.category))]
+      .filter((name) => !known.has(name))
+      .map((name) => ({ name, emoji: '🛒', color: '#edf2e8' }))
+    return [...categories, ...added]
+  }, [products])
+
   const visibleProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase()
     return products.filter((product) => {
       const matchesSearch = !normalized || `${product.name} ${product.category} ${product.detail}`.toLowerCase().includes(normalized)
       return matchesSearch && (!selectedCategory || product.category === selectedCategory)
     })
-  }, [query, selectedCategory])
+  }, [products, query, selectedCategory])
   const clearFilters = () => { setSearchParams({}); setSelectedCategory('') }
 
   return (
     <main>
       <Hero />
       <div className="ticker"><span>GOOD FOOD, GOOD MOOD</span><b>✳</b><span>FRESHNESS MEETS SPEED</span><b>✳</b><span>YOUR LOCAL FAVOURITES</span><b>✳</b><span>GOOD FOOD, GOOD MOOD</span></div>
-      <Categories selected={selectedCategory} onSelect={setSelectedCategory} />
-      <ProductSection visibleProducts={visibleProducts} query={query} selectedCategory={selectedCategory} onClear={clearFilters} />
+      <Categories categories={visibleCategories} selected={selectedCategory} onSelect={setSelectedCategory} />
+      <ProductSection visibleProducts={visibleProducts} query={query} selectedCategory={selectedCategory} onClear={clearFilters} loading={loadingProducts} error={catalogueError} onRetry={() => { setLoadingProducts(true); setCatalogueReload((value) => value + 1) }} />
       <PromoBanner />
     </main>
   )

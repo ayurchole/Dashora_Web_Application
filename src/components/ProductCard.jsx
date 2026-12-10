@@ -8,6 +8,7 @@ export default function ProductCard({ product, index = 0 }) {
   const [imageFailed, setImageFailed] = useState(false)
   const { addItem, items, changeQuantity } = useCart()
   const quantity = items.find((item) => item.id === product.id)?.quantity || 0
+  const stock = Number.isInteger(product.stock) ? product.stock : 0
 
   return (
     <motion.article className="product-card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(index * 0.025, 0.25), duration: 0.28 }}>
@@ -26,12 +27,12 @@ export default function ProductCard({ product, index = 0 }) {
         <div className="product-bottom">
           <div className="price"><strong>₹{product.price}</strong>{product.originalPrice && <del>₹{product.originalPrice}</del>}</div>
           {quantity === 0 ? (
-            <button className="add-button" onClick={() => addItem(product)} aria-label={`Add ${product.name} to cart`}><Plus size={17} /> Add</button>
+            <button className="add-button" onClick={() => addItem(product)} disabled={stock === 0} aria-label={`Add ${product.name} to cart`}>{stock === 0 ? 'Sold out' : <><Plus size={17} /> Add</>}</button>
           ) : (
             <div className="quantity-control" aria-label={`${quantity} ${product.name} in cart`}>
               <button onClick={() => changeQuantity(product.id, -1)} aria-label={`Remove one ${product.name}`}>−</button>
               <span>{quantity}</span>
-              <button onClick={() => changeQuantity(product.id, 1)} aria-label={`Add one ${product.name}`}>+</button>
+              <button onClick={() => changeQuantity(product.id, 1)} disabled={quantity >= stock} aria-label={`Add one ${product.name}`}>+</button>
             </div>
           )}
         </div>
